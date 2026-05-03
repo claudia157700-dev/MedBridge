@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>MedBridge</title>
+
+<style>
+*{box-sizing:border-box;transition:0.2s}
+
+body{
+  font-family:'Segoe UI',sans-serif;
+  margin:0;
+  background:#f1f5f9;
+  color:#0f172a;
+}
+
+.dark{background:#0f172a;color:#e2e8f0;}
+.dark .card{background:#1e293b;}
+.dark header{background:#1e293b;}
+.dark #chat{background:#1e293b;color:white;}
+
+header{
+  background:white;
+  padding:15px;
+  display:flex;
+  justify-content:space-between;
+}
+
+button{
+  padding:10px;
+  border:none;
+  border-radius:10px;
+  background:#2563eb;
+  color:white;
+  cursor:pointer;
+}
+
+nav{
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  margin:10px;
+}
+
+#login{
+  height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-direction:column;
+  background:linear-gradient(135deg,#2563eb,#1e3a8a);
+  color:white;
+}
+
+section{display:none;padding:20px;}
+.active{display:block;}
+
+.card{
+  background:white;
+  padding:10px;
+  margin:10px 0;
+  border-radius:10px;
+}
+
+.status-ok{
+  background:#bbf7d0;
+  text-decoration:line-through;
+}
+
+input,textarea,select{
+  padding:10px;
+  margin:5px;
+  border-radius:8px;
+  border:1px solid #ccc;
+}
+
+.linha{
+  display:grid;
+  grid-template-columns:80px repeat(5,1fr);
+}
+.slot{
+  border:1px solid #ccc;
+  height:60px;
+  margin:3px;
+  border-radius:8px;
+  font-size:11px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+}
+
+.progress{background:#ddd;border-radius:10px;}
+.progress-bar{height:10px;background:green;width:0%;}
+
+/* CHAT */
+#chatBtn{
+  position:fixed;
+  bottom:20px;
+  right:20px;
+  background:#2563eb;
+  padding:15px;
+  border-radius:50%;
+  color:white;
+  cursor:pointer;
+}
+
+#chat{
+  display:none;
+  position:fixed;
+  bottom:80px;
+  right:20px;
+  width:300px;
+  background:white;
+  padding:10px;
+  border-radius:10px;
+  box-shadow:0 5px 20px rgba(0,0,0,0.2);
+}
+</style>
+</head>
+
+<body>
+
+<div id="login">
+  <h1>MedBridge</h1>
+  <button onclick="entrar('aluno')">Aluno</button>
+  <button onclick="entrar('professor')">Professor</button>
+</div>
+
+<div id="site" style="display:none;">
+
+<header>
+  <h3 id="modoTexto"></h3>
+  <button onclick="toggleDark()">🌙</button>
+</header>
+
+<nav>
+  <button onclick="mostrar('agenda')">Agenda</button>
+  <button onclick="mostrar('atividades')">Atividades</button>
+  <button onclick="mostrar('tarefas')">Tarefas</button>
+  <button onclick="mostrar('notas')">Notas</button>
+</nav>
+
+<!-- AGENDA -->
+<section id="agenda" class="active">
+  <h2>Agenda</h2>
+
+  <input id="aula">
+  <select id="tipoAula"><option>Presencial</option><option>Online</option></select>
+  <select id="diaAula">
+    <option>Seg</option><option>Ter</option><option>Qua</option>
+    <option>Qui</option><option>Sex</option>
+  </select>
+
+  <select id="horaAula">
+    <option>06</option><option>08</option><option>10</option>
+    <option>12</option><option>14</option><option>16</option>
+    <option>18</option>
+  </select>
+
+  <button onclick="addAula()">Adicionar</button>
+  <button onclick="limparAgenda()">Limpar</button>
+
+  <div id="agendaBox"></div>
+</section>
+
+<!-- ATIVIDADES -->
+<section id="atividades">
+  <h2>Atividades</h2>
+
+  <div id="painelProfessor" style="display:none;">
+    <input id="titulo">
+    <button onclick="addAtividade()">Publicar</button>
+    <button onclick="limparAtividades()">Limpar</button>
+  </div>
+
+  <div id="listaAtividades"></div>
+</section>
+
+<!-- TAREFAS -->
+<section id="tarefas">
+  <h2>Tarefas</h2>
+
+  <div id="areaProgresso" style="display:none;">
+    <h3 id="progresso"></h3>
+    <div class="progress">
+      <div id="barra" class="progress-bar"></div>
+    </div>
+  </div>
+
+  <div id="painelTarefaProfessor" style="display:none;">
+    <input id="tarefa">
+    <button onclick="addTarefa()">Adicionar</button>
+  </div>
+
+  <button id="btnLimpar" onclick="limparConcluidos()">Limpar concluídos</button>
+
+  <div id="listaTarefas"></div>
+</section>
+
+<!-- NOTAS -->
+<section id="notas">
+  <h2>Notas</h2>
+
+  <textarea id="notaTexto"></textarea>
+  <button onclick="salvarNota()">Salvar</button>
+
+  <div id="listaNotas"></div>
+</section>
+
+</div>
+
+<!-- CHAT -->
+<div id="chatBtn" onclick="toggleChat()">💬</div>
+
+<div id="chat">
+  <div id="chat-body"></div>
+  <input id="chat-input" placeholder="Pergunte algo...">
+  <button onclick="responder()">Enviar</button>
+</div>
+
+<script>
+let modo="";
+let agenda={};
+
+function entrar(tipo){
+  modo=tipo;
+
+  document.getElementById("login").style.display="none";
+  document.getElementById("site").style.display="block";
+  document.getElementById("modoTexto").innerText="Modo: "+tipo;
+
+  if(tipo==="professor"){
+    painelProfessor.style.display="block";
+    painelTarefaProfessor.style.display="block";
+    btnLimpar.style.display="none";
+  }
+
+  if(tipo==="aluno"){
+    document.getElementById("areaProgresso").style.display="block";
+  }
+
+  agenda=JSON.parse(localStorage.getItem("agenda_"+modo)||"{}");
+
+  renderAgenda();
+  mostrarAtividades();
+  mostrarTarefas();
+  carregarNotas();
+}
+
+function mostrar(id){
+  document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function toggleDark(){
+  document.body.classList.toggle("dark");
+}
+
+/* AGENDA */
+function addAula(){
+  agenda[diaAula.value+"-"+horaAula.value]={nome:aula.value,tipo:tipoAula.value};
+  localStorage.setItem("agenda_"+modo,JSON.stringify(agenda));
+  renderAgenda();
+}
+
+function limparAgenda(){
+  agenda={};
+  localStorage.setItem("agenda_"+modo,"{}");
+  renderAgenda();
+}
+
+function renderAgenda(){
+  let dias=["Seg","Ter","Qua","Qui","Sex"];
+  let horas=["06","08","10","12","14","16","18"];
+
+  let html=`<div class="linha"><div></div>`;
+  dias.forEach(d=>html+=`<div>${d}</div>`);
+  html+=`</div>`;
+
+  horas.forEach(h=>{
+    html+=`<div class="linha"><div>${h}</div>`;
+    dias.forEach(d=>{
+      let a=agenda[d+"-"+h];
+      html+=`<div class="slot">${a?a.nome+"<br>"+a.tipo:""}</div>`;
+    });
+    html+=`</div>`;
+  });
+
+  agendaBox.innerHTML=html;
+}
+
+/* ATIVIDADES */
+function addAtividade(){
+  let lista=JSON.parse(localStorage.getItem("atividades")||"[]");
+  lista.push(titulo.value);
+  localStorage.setItem("atividades",JSON.stringify(lista));
+  titulo.value="";
+  mostrarAtividades();
+}
+
+function limparAtividades(){
+  localStorage.setItem("atividades","[]");
+  mostrarAtividades();
+}
+
+function mostrarAtividades(){
+  let lista=JSON.parse(localStorage.getItem("atividades")||"[]");
+  listaAtividades.innerHTML="";
+  lista.forEach(a=>{
+    let div=document.createElement("div");
+    div.className="card";
+    div.innerText=a;
+    listaAtividades.appendChild(div);
+  });
+}
+
+/* TAREFAS */
+function addTarefa(){
+  let lista=JSON.parse(localStorage.getItem("tarefas")||"[]");
+  lista.push({texto:tarefa.value,ok:false});
+  localStorage.setItem("tarefas",JSON.stringify(lista));
+  tarefa.value="";
+  mostrarTarefas();
+}
+
+function mostrarTarefas(){
+  let lista=JSON.parse(localStorage.getItem("tarefas")||"[]");
+
+  listaTarefas.innerHTML="";
+
+  lista.forEach((t,i)=>{
+    let div=document.createElement("div");
+    div.className="card "+(t.ok?"status-ok":"");
+
+    if(modo==="aluno"){
+      div.innerHTML=`${t.texto}
+      <button onclick="toggleTarefa(${i})">✔</button>`;
+    }else{
+      div.innerText=t.texto;
+    }
+
+    listaTarefas.appendChild(div);
+  });
+
+  if(modo==="aluno"){
+    let total=lista.length;
+    let feitas=lista.filter(t=>t.ok).length;
+    let p= total?Math.round((feitas/total)*100):0;
+
+    progresso.innerText=`Progresso: ${feitas}/${total} (${p}%)`;
+    barra.style.width=p+"%";
+  }
+}
+
+function toggleTarefa(i){
+  let lista=JSON.parse(localStorage.getItem("tarefas")||"[]");
+  lista[i].ok=!lista[i].ok;
+  localStorage.setItem("tarefas",JSON.stringify(lista));
+  mostrarTarefas();
+}
+
+function limparConcluidos(){
+  let lista=JSON.parse(localStorage.getItem("tarefas")||"[]");
+  lista=lista.filter(t=>!t.ok);
+  localStorage.setItem("tarefas",JSON.stringify(lista));
+  mostrarTarefas();
+}
+
+/* NOTAS */
+function salvarNota(){
+  let lista=JSON.parse(localStorage.getItem("notas_"+modo)||"[]");
+  lista.push(notaTexto.value);
+  localStorage.setItem("notas_"+modo,JSON.stringify(lista));
+  carregarNotas();
+}
+
+function carregarNotas(){
+  let lista=JSON.parse(localStorage.getItem("notas_"+modo)||"[]");
+  listaNotas.innerHTML="";
+  lista.forEach((n,i)=>{
+    let div=document.createElement("div");
+    div.className="card";
+    div.innerHTML=`${n} <button onclick="removerNota(${i})">❌</button>`;
+    listaNotas.appendChild(div);
+  });
+}
+
+function removerNota(i){
+  let lista=JSON.parse(localStorage.getItem("notas_"+modo)||"[]");
+  lista.splice(i,1);
+  localStorage.setItem("notas_"+modo,JSON.stringify(lista));
+  carregarNotas();
+}
+
+/* CHAT */
+function toggleChat(){
+  let chat=document.getElementById("chat");
+  chat.style.display = chat.style.display==="block"?"none":"block";
+}
+
+function responder(){
+  let input=document.getElementById("chat-input");
+  let texto=input.value.toLowerCase();
+  let body=document.getElementById("chat-body");
+
+  body.innerHTML+=`<p><b>Você:</b> ${texto}</p>`;
+
+  let resposta="Não entendi 😅";
+
+  if(texto.includes("prova")) resposta="Organize seus estudos.";
+  else if(texto.includes("ansiedade")) resposta="Respire fundo e faça pausas.";
+  else if(texto.includes("dor")) resposta="Onde dói?";
+  else if(texto.includes("febre")) resposta="Pode ser infecção.";
+
+  body.innerHTML+=`<p><b>MedBot:</b> ${resposta}</p>`;
+
+  input.value="";
+}
+</script>
+
+</body>
+</html>
